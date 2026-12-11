@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vegan Meetup Flyer Maker</title>
+<style>
+:root{color-scheme:light;--green:#173e33;--cream:#f7f3e8;--muted:#54675f;--line:#d9e1da}*{box-sizing:border-box}body{margin:0;background:#f5f6f2;color:#173e33;font:16px/1.5 system-ui,sans-serif}main{max-width:1240px;margin:auto;padding:30px 24px 48px}header{margin-bottom:24px}h1{font-size:clamp(25px,4vw,38px);line-height:1.15;margin:0 0 8px;letter-spacing:-.035em}p{margin:0;color:var(--muted)}.eyebrow{font-size:12px;font-weight:750;letter-spacing:.15em;text-transform:uppercase;margin-bottom:8px}.layout{display:grid;grid-template-columns:minmax(300px,390px) minmax(0,1fr);gap:24px;align-items:start}.panel{background:white;border:1px solid var(--line);border-radius:16px;padding:22px;box-shadow:0 4px 20px #173e3308}h2{font-size:17px;margin:0 0 14px}.fields{display:grid;gap:13px}label{display:block;font-size:13px;font-weight:650;margin-bottom:5px}input:not([type=range]),textarea{display:block;width:100%;font:inherit;font-size:15px;border:1px solid #bfcac2;border-radius:8px;background:white;color:#173e33;padding:9px 10px;min-width:0}input[type=file]{font-size:13px;padding:8px}input[type=file]::file-selector-button{border:0;border-radius:5px;padding:6px 10px;background:#e1ebda;color:var(--green);font-weight:650;margin-right:8px;cursor:pointer}input:focus-visible,button:focus-visible{outline:3px solid #8bac6e;outline-offset:2px}input[type=range]{width:100%;accent-color:var(--green);margin:0}small,.hint{display:block;font-size:12px;color:var(--muted);margin-top:4px}.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}.rule{height:1px;background:var(--line);margin:3px 0}.preview{position:sticky;top:20px}.previewhead{display:flex;justify-content:space-between;gap:10px;align-items:baseline;margin-bottom:14px}.previewhead h2{margin:0}.previewhead span{font-size:12px;color:var(--muted)}canvas{display:block;width:100%;height:auto;background:var(--cream);border-radius:5px;border:1px solid var(--line)}.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}button{font:inherit;font-size:14px;font-weight:700;border-radius:8px;border:1px solid var(--green);padding:10px 16px;cursor:pointer;background:white;color:var(--green)}button.primary{background:var(--green);color:white;flex:1}button:disabled{opacity:.45;cursor:not-allowed}#status{min-height:1.5em;font-size:13px;margin-top:10px}#status.error{color:#a52b21}.privacy{margin-top:14px;font-size:12px}footer{font-size:12px;color:var(--muted);margin-top:20px}@media(max-width:780px){main{padding:20px 14px 36px}.layout{grid-template-columns:1fr;gap:16px}.preview{position:static}.panel{padding:16px}}@media(max-width:360px){.pair{grid-template-columns:1fr}}
+</style>
+</head>
+<body><main>
+<header><div class="eyebrow">Community event tools</div><h1>Vegan Meetup Flyer Maker</h1><p>Use a real photo. Add your event details. Share a beautiful, consistent square flyer.</p></header>
+<div class="layout">
+<section class="panel" aria-label="Flyer settings"><h2>Event details</h2>
+<form id="settings" class="fields" autocomplete="off">
+<div><label for="photo">Photograph</label><input id="photo" type="file" accept="image/*"><small>Choose a real photo you have permission to share.</small></div>
+<div class="pair"><div><label for="cropX">Photo position — horizontal</label><input type="range" id="cropX" min="0" max="100" value="50" aria-label="Horizontal crop position"></div><div><label for="cropY">Photo position — vertical</label><input type="range" id="cropY" min="0" max="100" value="50" aria-label="Vertical crop position"></div></div>
+<div class="rule"></div>
+<div><label for="group">Community name (optional)</label><input id="group" value="Portsmouth NH Vegan Community" maxlength="100"></div>
+<div><label for="title">Event title</label><input id="title" value="Vegan Meetup" maxlength="80" required></div>
+<div><label for="date">Date</label><input id="date" type="date" required></div>
+<div><label for="time">Time range</label><input id="time" placeholder="6:00–8:00 PM" maxlength="80" required></div>
+<div><label for="location">Location / venue</label><input id="location" placeholder="Community Center" maxlength="150" required></div>
+<div><label for="address">Address (optional)</label><input id="address" placeholder="Street address, Portsmouth, NH" maxlength="180"></div>
+<div><label for="footerText">Closing message (optional)</label><input id="footerText" value="Everyone welcome!" maxlength="120"></div>
+<div class="rule"></div>
+<button type="button" id="reset">Reset event details</button>
+</form><p class="privacy">Private by design: photos and details are processed in this browser, not uploaded or stored by the site.</p></section>
+<section class="panel preview" aria-label="Flyer preview"><div class="previewhead"><h2>Live preview</h2><span>1080 × 1080 pixels</span></div>
+<canvas id="flyer" width="1080" height="1080" role="img" aria-label="Preview of vegan meetup flyer"></canvas>
+<div class="actions"><button type="button" class="primary" id="download" disabled>Download PNG</button><button type="button" id="removePhoto" disabled>Remove photo</button></div><p id="status" role="status" aria-live="polite"></p>
+<p class="hint">The preview scales to your screen. The exported image is always 1080 × 1080.</p></section>
+</div><footer>Made with HTML Canvas. No AI, external libraries, trackers, or network requests are needed.</footer>
+</main>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const canvas = $('flyer'), ctx = canvas.getContext('2d', {alpha:false});
+const W = 1080, M = 60, TW = 960, PHOTO_Y = 166, PHOTO_H = 484;
+const C = {cream:'#F7F3E8',green:'#173E33',pale:'#D4E5C9',white:'#FFFFFF',accent:'#B9D88D'};
+const family = 'Lato, Arial, sans-serif';
+let photo = null, photoVersion = 0, photoLoading = false, photoError = '', exporting = false, valid = false;
+const value = id => $(id).value.trim();
+function fill(x,y,w,h,color){ctx.fillStyle=color;ctx.fillRect(x,y,w,h);}
+function font(size,bold){ctx.font=`${bold ? 700 : 400} ${size}px ${family}`;}
+function wrap(text,width){
+  const words=text.trim().split(/\s+/); const lines=[]; let line='';
+  for(const word of words){const candidate=line?line+' '+word:word;if(line&&ctx.measureText(candidate).width>width){lines.push(line);line=word;}else{line=candidate;}}
+  if(line)lines.push(line);return lines;
+}
+// Fit text into a fixed region. Throw rather than silently truncate long details.
+function put(text,y,height,largest,smallest,color,{bold=false,maxLines=1,center=false,field='Text'}={}){
+  text=text.trim(); if(!text)return;
+  for(let size=largest;size>=smallest;size--){
+    font(size,bold);const lines=maxLines>1?wrap(text,TW):[text.replace(/\s+/g,' ')];
+    const lineHeight=size*1.15, total=lineHeight*lines.length;
+    if(lines.length>maxLines||total>height||lines.some(s=>ctx.measureText(s).width>TW))continue;
+    ctx.fillStyle=color;ctx.textAlign=center?'center':'left';ctx.textBaseline='middle';
+    lines.forEach((s,i)=>ctx.fillText(s,center?W/2:M,y+(height-total)/2+lineHeight*(i+.5)));return;
+  }
+  throw new Error(field+' is too long for the flyer. Please shorten it.');
+}
+function dateLabel(iso){
+  if(!iso)return '';
+  const d=new Date(iso+'T12:00:00');
+  if(!Number.isFinite(d.getTime()))return '';
+  return new Intl.DateTimeFormat('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric'}).format(d);
+}
+function drawPhoto(){
+  fill(0,PHOTO_Y,W,PHOTO_H,C.cream);
+  if(photo){
+    const iw=photo.naturalWidth,ih=photo.naturalHeight,scale=Math.max(W/iw,PHOTO_H/ih),sw=W/scale,sh=PHOTO_H/scale;
+    const sx=Math.max(0,iw-sw)*Number($('cropX').value)/100,sy=Math.max(0,ih-sh)*Number($('cropY').value)/100;
+    ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(photo,sx,sy,sw,sh,0,PHOTO_Y,W,PHOTO_H);
+  }else{
+    fill(0,PHOTO_Y,W,PHOTO_H,'#DCE4D7');ctx.strokeStyle='#8FA897';ctx.lineWidth=3;
+    ctx.strokeRect(M,PHOTO_Y+38,TW,PHOTO_H-76);
+    put('YOUR REAL PHOTO',PHOTO_Y+180,60,49,30,C.green,{bold:true,center:true});
+    put('Food, friends, or a previous meetup',PHOTO_Y+246,48,31,23,C.green,{center:true});
+  }
+}
+function status(text,error=false){$('status').textContent=text;$('status').className=error?'error':'';}
+function render(){
+  const group=value('group'),title=value('title'),date=dateLabel(value('date')),time=value('time'),location=value('location'),address=value('address'),footer=value('footerText');
+  valid=false;fill(0,0,W,W,C.cream);
+  try{
+    put(group.toUpperCase(),22,36,29,19,C.green,{bold:true,field:'Community name'});
+    put(title||'Vegan Meetup',group?63:32,group?84:104,80,38,C.green,{bold:true,field:'Title'});
+    drawPhoto();fill(0,650,W,430,C.green);fill(M,680,69,7,C.accent);
+    put(date||'Saturday, January 16, 2027',700,64,56,32,C.white,{bold:true,field:'Date'});
+    put(time||'6:00–8:00 PM',767,48,43,26,C.pale,{field:'Time'});
+    fill(M,829,TW,2,'#507265');
+    put(location||'Community Center',844,address?76:132,46,26,C.white,{bold:true,maxLines:2,field:'Location'});
+    if(address)put(address,923,61,30,20,C.pale,{maxLines:2,field:'Address'});
+    put(footer,1004,42,29,20,C.accent,{bold:true,field:'Closing message'});
+    valid=Boolean(photo&&title&&date&&time&&location&&!photoLoading&&!photoError);
+    if(photoLoading)status('Opening photograph…');else if(photoError)status(photoError,true);else if(valid)status('Ready to download.');else status('Add a photograph, date, time and venue to enable download. Example details are shown until you enter yours.');
+  }catch(e){status(e.message,true);}
+  $('download').disabled=!valid||exporting;
+  $('removePhoto').disabled=!photo&&!photoLoading&&!photoError;
+}
+$('settings').addEventListener('submit',e=>e.preventDefault());
+$('settings').addEventListener('input',e=>{if(e.target.id!=='photo')render();});
+$('settings').addEventListener('change',e=>{if(e.target.id!=='photo')render();});
+$('photo').addEventListener('change',async()=>{
+  const file=$('photo').files[0];if(!file)return;
+  const version=++photoVersion;photoLoading=true;photoError='';photo=null;render();
+  const url=URL.createObjectURL(file);
+  try{const img=new Image();img.src=url;await img.decode();if(version!==photoVersion)return;if(!img.naturalWidth||!img.naturalHeight)throw new Error('Invalid dimensions');photo=img;$('cropX').value=$('cropY').value=50;}
+  catch(e){if(version===photoVersion){photoError='Could not open this photo. Try a JPG, PNG or WebP image.';$('photo').value='';}}
+  finally{URL.revokeObjectURL(url);if(version===photoVersion){photoLoading=false;render();}}
+});
+function clearPhoto(){photoVersion++;photo=null;photoLoading=false;photoError='';$('photo').value='';$('cropX').value=$('cropY').value=50;render();}
+$('removePhoto').addEventListener('click',clearPhoto);
+$('reset').addEventListener('click',()=>{if(!confirm('Reset all event details and remove the photograph?'))return;$('settings').reset();clearPhoto();});
+$('download').addEventListener('click',()=>{
+  render();if(!valid||exporting)return;exporting=true;$('download').disabled=true;
+  const slug=value('title').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'vegan-meetup';
+  const filename=slug+'-'+value('date')+'.png';
+  canvas.toBlob(blob=>{exporting=false;if(!blob){render();status('Could not export the image. Try again.',true);return;}
+    const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);render();},'image/png');
+});
+render();
+</script>
+</body></html>
