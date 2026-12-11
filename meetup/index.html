@@ -14,6 +14,7 @@
 <section class="panel" aria-label="Flyer settings"><h2>Event details</h2>
 <form id="settings" class="fields" autocomplete="off">
 <div><label for="photo">Photograph</label><input id="photo" type="file" accept="image/*"><small>Choose a real photo you have permission to share.</small></div>
+<div><label for="zoom">Photo zoom — <output id="zoomValue" for="zoom">100%</output></label><input type="range" id="zoom" min="100" max="300" step="1" value="100" aria-label="Photo zoom"><small>Zoom in, then adjust the position below to frame your photograph.</small></div>
 <div class="pair"><div><label for="cropX">Photo position — horizontal</label><input type="range" id="cropX" min="0" max="100" value="50" aria-label="Horizontal crop position"></div><div><label for="cropY">Photo position — vertical</label><input type="range" id="cropY" min="0" max="100" value="50" aria-label="Vertical crop position"></div></div>
 <div class="rule"></div>
 <div><label for="group">Community name (optional)</label><input id="group" value="Portsmouth NH Vegan Community" maxlength="100"></div>
@@ -69,7 +70,7 @@ function dateLabel(iso){
 function drawPhoto(){
   fill(0,PHOTO_Y,W,PHOTO_H,C.cream);
   if(photo){
-    const iw=photo.naturalWidth,ih=photo.naturalHeight,scale=Math.max(W/iw,PHOTO_H/ih),sw=W/scale,sh=PHOTO_H/scale;
+    const iw=photo.naturalWidth,ih=photo.naturalHeight,scale=Math.max(W/iw,PHOTO_H/ih)*Number($('zoom').value)/100,sw=Math.min(iw,W/scale),sh=Math.min(ih,PHOTO_H/scale);
     const sx=Math.max(0,iw-sw)*Number($('cropX').value)/100,sy=Math.max(0,ih-sh)*Number($('cropY').value)/100;
     ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(photo,sx,sy,sw,sh,0,PHOTO_Y,W,PHOTO_H);
   }else{
@@ -81,6 +82,7 @@ function drawPhoto(){
 }
 function status(text,error=false){$('status').textContent=text;$('status').className=error?'error':'';}
 function render(){
+  $('zoomValue').textContent=$('zoom').value+'%';
   const group=value('group'),title=value('title'),date=dateLabel(value('date')),time=value('time'),location=value('location'),address=value('address'),footer=value('footerText');
   valid=false;fill(0,0,W,W,C.cream);
   try{
@@ -106,11 +108,11 @@ $('photo').addEventListener('change',async()=>{
   const file=$('photo').files[0];if(!file)return;
   const version=++photoVersion;photoLoading=true;photoError='';photo=null;render();
   const url=URL.createObjectURL(file);
-  try{const img=new Image();img.src=url;await img.decode();if(version!==photoVersion)return;if(!img.naturalWidth||!img.naturalHeight)throw new Error('Invalid dimensions');photo=img;$('cropX').value=$('cropY').value=50;}
+  try{const img=new Image();img.src=url;await img.decode();if(version!==photoVersion)return;if(!img.naturalWidth||!img.naturalHeight)throw new Error('Invalid dimensions');photo=img;$('zoom').value=100;$('cropX').value=$('cropY').value=50;}
   catch(e){if(version===photoVersion){photoError='Could not open this photo. Try a JPG, PNG or WebP image.';$('photo').value='';}}
   finally{URL.revokeObjectURL(url);if(version===photoVersion){photoLoading=false;render();}}
 });
-function clearPhoto(){photoVersion++;photo=null;photoLoading=false;photoError='';$('photo').value='';$('cropX').value=$('cropY').value=50;render();}
+function clearPhoto(){photoVersion++;photo=null;photoLoading=false;photoError='';$('photo').value='';$('zoom').value=100;$('cropX').value=$('cropY').value=50;render();}
 $('removePhoto').addEventListener('click',clearPhoto);
 $('reset').addEventListener('click',()=>{if(!confirm('Reset all event details and remove the photograph?'))return;$('settings').reset();clearPhoto();});
 $('download').addEventListener('click',()=>{
