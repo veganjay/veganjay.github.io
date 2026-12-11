@@ -13,15 +13,16 @@
 <div class="layout">
 <section class="panel" aria-label="Flyer settings"><h2>Event details</h2>
 <form id="settings" class="fields" autocomplete="off">
-<div><label for="photo">Photograph</label><input id="photo" type="file" accept="image/*"><small>Choose a real photo you have permission to share.</small></div>
-<div class="pair"><div><label for="layoutMode">Flyer layout</label><select id="layoutMode"><option value="classic">Classic</option><option value="large">Photo-forward</option></select></div><div><label for="fitMode">Image fit</label><select id="fitMode"><option value="cover">Fill area (crop)</option><option value="contain">Show whole image</option></select></div></div><div><label for="zoom">Photo zoom — <output id="zoomValue" for="zoom">100%</output></label><input type="range" id="zoom" min="100" max="300" step="1" value="100" aria-label="Photo zoom"><small>At 100%, the image fills the area or fits inside it, depending on Image fit. Zoom and position to adjust framing.</small></div>
+<div><label for="photo">Photograph</label><input id="photo" type="file" accept="image/*"><small>Choose a real photo or a collage (including the restaurant logo). Only use images you have permission to share.</small></div>
+<div class="pair"><div><label for="layoutMode">Flyer layout</label><select id="layoutMode"><option value="logo" selected>Logo / photo first</option><option value="classic">Classic</option><option value="large">Photo-forward</option></select></div><div><label for="fitMode">Image fit</label><select id="fitMode"><option value="cover">Fill area (crop)</option><option value="contain" selected>Show whole image</option></select></div></div><small id="photoDimensions"></small><div><label for="zoom">Photo zoom — <output id="zoomValue" for="zoom">100%</output></label><input type="range" id="zoom" min="100" max="300" step="1" value="100" aria-label="Photo zoom"><small>At 100%, the image fills the area or fits inside it, depending on Image fit. Zoom and position to adjust framing.</small></div>
 <div class="pair"><div><label for="cropX">Photo position — horizontal</label><input type="range" id="cropX" min="0" max="100" value="50" aria-label="Horizontal crop position"></div><div><label for="cropY">Photo position — vertical</label><input type="range" id="cropY" min="0" max="100" value="50" aria-label="Vertical crop position"></div></div>
 <div class="rule"></div>
+<div><label for="textAlign">Text alignment</label><select id="textAlign"><option value="auto">Automatic (by layout)</option><option value="left">Left</option><option value="center">Centered</option></select></div>
 <div><label for="group">Community name (optional)</label><input id="group" value="Portsmouth NH Vegan Community" maxlength="100"></div>
 <div><label for="title">Event title</label><input id="title" value="Vegan Meetup" maxlength="80" required></div>
 <div><label for="date">Date</label><input id="date" type="date" required></div>
 <div><label for="time">Time range</label><input id="time" placeholder="6:00–8:00 PM" maxlength="80" required></div>
-<div><label for="location">Location / venue</label><input id="location" placeholder="Community Center" maxlength="150" required></div>
+<div><label for="location">Location / venue</label><input id="location" placeholder="Community Center" maxlength="150"><small id="venueHint">Leave blank if the restaurant logo already identifies the venue.</small></div>
 <div><label for="address">Address (optional)</label><input id="address" placeholder="Street address, Portsmouth, NH" maxlength="180"></div>
 <div><label for="footerText">Closing message (optional)</label><input id="footerText" value="Everyone welcome!" maxlength="120"></div>
 <div class="rule"></div>
@@ -50,7 +51,7 @@ function wrap(text,width){
   if(line)lines.push(line);return lines;
 }
 // Fit text into a fixed region. Throw rather than silently truncate long details.
-function put(text,y,height,largest,smallest,color,{bold=false,maxLines=1,center=false,field='Text'}={}){
+function put(text,y,height,largest,smallest,color,{bold=false,maxLines=1,center=($('textAlign').value==='center'||($('textAlign').value==='auto'&&$('layoutMode').value==='logo')),field='Text'}={}){
   text=text.trim(); if(!text)return;
   for(let size=largest;size>=smallest;size--){
     font(size,bold);const lines=maxLines>1?wrap(text,TW):[text.replace(/\s+/g,' ')];
@@ -90,9 +91,28 @@ function status(text,error=false){$('status').textContent=text;$('status').class
 function render(){
   $('zoomValue').textContent=$('zoom').value+'%';
   const group=value('group'),title=value('title'),date=dateLabel(value('date')),time=value('time'),location=value('location'),address=value('address'),footer=value('footerText');
+  const mode=$('layoutMode').value, logoFirst=mode==='logo';
+  $('photoDimensions').textContent='Recommended collage size: 1080 × '+(logoFirst?600:mode==='large'?700:484)+' px.';
+  $('venueHint').textContent=logoFirst?'Optional if your collage contains the restaurant logo. Provide a venue or address.':'Required for this layout.';
+  $('location').required=!logoFirst;
   valid=false;fill(0,0,W,W,C.cream);
   try{
-    if($('layoutMode').value==='large'){
+    if(logoFirst){
+      drawPhoto(0,600);fill(0,600,W,480,C.green);
+      put(title||'Vegan Meetup',612,98,82,36,C.white,{bold:true,maxLines:2,field:'Title'});
+      put(date||'Saturday, January 16, 2027',714,66,54,30,C.white,{bold:true,field:'Date'});
+      put(time||'6:00–8:00 PM',783,52,43,24,C.pale,{field:'Time'});
+      fill(M,845,TW,2,'#507265');
+      const venue=location||(!address?'Community Center':'');
+      if(venue&&address){
+        put(venue,851,56,43,22,C.white,{bold:true,maxLines:2,field:'Location'});
+        put(address,908,52,32,19,C.pale,{maxLines:2,field:'Address'});
+      }else if(venue||address){
+        put(venue||address,858,96,venue?46:36,22,venue?C.white:C.pale,{bold:!!venue,maxLines:2,field:venue?'Location':'Address'});
+      }
+      if(footer)put(footer,group?963:974,group?48:70,32,19,C.accent,{bold:true,maxLines:2,field:'Closing message'});
+      if(group)put('Hosted by '+group,footer?1015:982,footer?50:76,27,17,C.pale,{maxLines:2,field:'Community name'});
+    }else if(mode==='large'){
       put(group.toUpperCase(),9,32,26,18,C.green,{bold:true,field:'Community name'});
       put(title||'Vegan Meetup',group?43:12,group?74:104,69,33,C.green,{bold:true,field:'Title'});
       drawPhoto(126,700);fill(0,826,W,254,C.green);
@@ -113,13 +133,13 @@ function render(){
     if(address)put(address,923,61,30,20,C.pale,{maxLines:2,field:'Address'});
     put(footer,1004,42,29,20,C.accent,{bold:true,field:'Closing message'});
     }
-    valid=Boolean(photo&&title&&date&&time&&location&&!photoLoading&&!photoError);
-    if(photoLoading)status('Opening photograph…');else if(photoError)status(photoError,true);else if(valid)status('Ready to download.');else status('Add a photograph, date, time and venue to enable download. Example details are shown until you enter yours.');
+    valid=Boolean(photo&&title&&date&&time&&(location||(logoFirst&&address))&&!photoLoading&&!photoError);
+    if(photoLoading)status('Opening photograph…');else if(photoError)status(photoError,true);else if(valid)status('Ready to download.');else status('Add a photograph, date, time and '+(logoFirst?'venue or address':'venue')+' to enable download. Example details are shown until you enter yours.');
   }catch(e){status(e.message,true);}
   $('download').disabled=!valid||exporting;
   $('removePhoto').disabled=!photo&&!photoLoading&&!photoError;
 }
-$('layoutMode').addEventListener('change',()=>{if($('layoutMode').value==='large'){$('fitMode').value='contain';$('zoom').value=100;$('cropX').value=$('cropY').value=50;}render();});
+$('layoutMode').addEventListener('change',()=>{$('fitMode').value=$('layoutMode').value==='classic'?'cover':'contain';$('zoom').value=100;$('cropX').value=$('cropY').value=50;render();});
 $('fitMode').addEventListener('change',()=>{$('zoom').value=100;$('cropX').value=$('cropY').value=50;render();});
 $('settings').addEventListener('submit',e=>e.preventDefault());
 $('settings').addEventListener('input',e=>{if(e.target.id!=='photo')render();});
